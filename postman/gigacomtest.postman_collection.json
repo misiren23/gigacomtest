@@ -1,0 +1,324 @@
+{
+  "info": {
+    "_postman_id": "9f6c2a44-7b18-4d92-8a3c-1e5f0b7d2a10",
+    "name": "gigacomtest",
+    "description": "REST API of the gigacomtest geocoding-comparison service. Point {{baseUrl}} at a running instance (default http://localhost:8080). External Yandex/Dadata keys live on the server, so no auth is sent from Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "sampleAddress",
+      "value": "москва сухонская 11",
+      "type": "string"
+    },
+    {
+      "key": "requestId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Geocoding",
+      "item": [
+        {
+          "name": "Compare address (happy path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('echoes the address', function () {",
+                  "    pm.expect(body).to.have.property('address');",
+                  "});",
+                  "",
+                  "pm.test('yandex coordinates are numbers', function () {",
+                  "    pm.expect(body.yandex.lat).to.be.a('number');",
+                  "    pm.expect(body.yandex.lon).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('dadata coordinates are numbers', function () {",
+                  "    pm.expect(body.dadata.lat).to.be.a('number');",
+                  "    pm.expect(body.dadata.lon).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('distanceMeters is a number', function () {",
+                  "    pm.expect(body.distanceMeters).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"address\": \"{{sampleAddress}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/geocode/compare",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "geocode", "compare"]
+            },
+            "description": "Happy path. Requires a running app with working geocoders (or the mock profile); without API keys the geocoders return 502/503, which is expected."
+          }
+        },
+        {
+          "name": "Compare with X-Request-Id",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('request carried a non-empty X-Request-Id', function () {",
+                  "    const sent = pm.request.headers.get('X-Request-Id');",
+                  "    pm.expect(sent).to.be.a('string').and.to.have.length.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Request-Id", "value": "{{requestId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"address\": \"{{sampleAddress}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/geocode/compare",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "geocode", "compare"]
+            },
+            "description": "Sends a client-generated X-Request-Id. The server (RequestIdFilter) echoes it into logs and into error bodies as `requestId`, enabling end-to-end correlation."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation & Errors",
+      "item": [
+        {
+          "name": "Blank address -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('error is ValidationError', function () {",
+                  "    pm.expect(body.error).to.eql('ValidationError');",
+                  "});",
+                  "",
+                  "pm.test('message is present', function () {",
+                  "    pm.expect(body).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"address\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/geocode/compare",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "geocode", "compare"]
+            },
+            "description": "Blank address triggers @NotBlank validation -> 400 ValidationError."
+          }
+        },
+        {
+          "name": "Missing field -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('error is ValidationError', function () {",
+                  "    pm.expect(body.error).to.eql('ValidationError');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/geocode/compare",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "geocode", "compare"]
+            },
+            "description": "Missing address field also fails @NotBlank validation -> 400 ValidationError."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Actuator",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('status is UP', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "Info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "info"]
+            }
+          }
+        },
+        {
+          "name": "Metrics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "metrics"]
+            }
+          }
+        },
+        {
+          "name": "Circuit breakers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/circuitbreakers",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "circuitbreakers"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

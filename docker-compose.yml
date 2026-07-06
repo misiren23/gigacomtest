@@ -1,0 +1,35 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: geocoding
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  app:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: geocoding
+      DB_USER: root
+      DB_PASSWORD: root
+      YANDEX_API_KEY: ${YANDEX_API_KEY}
+      DADATA_API_KEY: ${DADATA_API_KEY}
+      DADATA_SECRET: ${DADATA_SECRET}
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql-data:
